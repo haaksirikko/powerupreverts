@@ -23,3 +23,8 @@ scripting/include/*
 !gamedata/
 gamedata/*
 !gamedata/powerupreverts.txt
+
+#tools
+!tools/
+tools/*
+!tools/check_gamedata.py
