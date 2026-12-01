@@ -26,7 +26,7 @@ ConVars:
   - 0: Disable
   - 1: Enable, powerup carriers have vanilla penalties
   - 2: Enable, powerup carriers have no penalties
-- `sm_powerupreverts_crits` - Enable crits in Mannpower (default: 0)
+- `sm_powerupreverts_crits` - Enable random crits in Mannpower (default: 0)
 - `sm_powerupreverts_dominant` - Enable dominant state in Mannpower (default: 1)
 - `sm_powerupreverts_imbalance_swap` - Enable imbalance swap in Mannpower (default: 0)
 - `sm_powerupreverts_powerup_glow` - Restore the per-client Mannpower powerup carrier glow (default: 1)
