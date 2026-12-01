@@ -175,6 +175,8 @@ public void OnPluginStart() {
 
 	tf_powerup_mode.AddChangeHook(TogglePowerupReverts);
 
+	AutoExecConfig(true, "powerupreverts");
+
 	GameData conf = new GameData("powerupreverts");
 	if (conf == null) SetFailState("Failed to load powerupreverts gamedata");
 
