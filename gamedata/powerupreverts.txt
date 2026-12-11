@@ -180,12 +180,12 @@
 				"linux"
 				{
 					"offset"	"101"
-					"verify"	"\x83\xB9\xD8\x22\x00\x00\x06" // cmp dword [ecx+0x22D8], 0x6
-					"patch"		"\x83\xB9\xD8\x22\x00\x00\xFF" // cmp dword [ecx+0x22D8], 0xFF (never == Heavy)
+					"verify"	"\x83\xB9\xDC\x22\x00\x00\x06" // cmp dword [ecx+0x22DC], 0x6
+					"patch"		"\x83\xB9\xDC\x22\x00\x00\xFF" // cmp dword [ecx+0x22DC], 0xFF (never == Heavy)
 				}
 				"windows"
 				{
-					"offset"	"213"
+					"offset"	"217"
 					"verify"	"\x83\xBE\xD0\x22\x00\x00\x06" // cmp dword [esi+0x22D0], 0x6
 					"patch"		"\x83\xBE\xD0\x22\x00\x00\xFF" // cmp dword [esi+0x22D0], 0xFF (never == Heavy)
 				}
