@@ -9,14 +9,14 @@
 			{
 				"library"   "server"
 				"linux"     "@_ZN9CTFPlayer16StateEnterACTIVEEv"
-				"windows"   "\x53\x56\x57\x6A\x00\x6A\x02\x8B\xF1"
+				"windows"   "\x55\x8B\xEC\x51\x53\x56\x57\x6A\x00\x6A\x02"
 			}
 			// "BumperCar.Jump", not the precache function
 			"CTFGameMovement::CheckJumpButton"
 			{
 				"library"	"server"
 				"linux"		"@_ZN15CTFGameMovement15CheckJumpButtonEv"
-				"windows"	"\x55\x8B\xEC\x83\xEC\x0C\x53\x56\x57\x8B\xF9\x8B\x4F\x04\x80\xB9\x84\x0B\x00\x00\x00"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x14\x53\x56\x57\x8B\xF9\x8B\x4F"
 			}
 			// "CaptureFlag.TeamCapturedExcited", not the precache function
 			"CCaptureFlag::Capture"
@@ -30,7 +30,7 @@
 			{
 				"library"	"server"
 				"linux"		"@_ZN14CWeaponMedigun16GetOverHealBonusEP9CTFPlayer"
-				"windows"	"\x55\x8B\xEC\x83\xEC\x08\xA1\x2A\x2A\x2A\x2A\xD9\xE8"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x08\xA1\x2A\x2A\x2A\x2A\x56\x57\x6A\x01"
 			}
 			// "#TF_CTF_Cannot_Capture"
 			"CCaptureZone::Capture"
@@ -44,42 +44,42 @@
 			{
 				"library"	"server"
 				"linux"		"@_ZN19CTFRadiusDamageInfo16CalculateFalloffEv"
-				"windows"	"\x55\x8B\xEC\x51\xF3\x0F\x10\x05\x2A\x2A\x2A\x2A\x57"
+				"windows"	"\x55\x8B\xEC\x51\xF3\x0F\x10\x0D\x2A\x2A\x2A\x2A\x57"
 			}
 			// "mult_sapper_damage"
 			"CObjectSapper::SapperThink"
 			{
 				"library"	"server"
 				"linux"		"@_ZN13CObjectSapper11SapperThinkEv"
-				"windows"	"\x55\x8B\xEC\x83\xEC\x74\x57\x8B\xF9\xE8\x2A\x2A\x2A\x2A\x85\xC0"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x78\x56\x8B\xF1\xE8"
 			}
 			// "rocketpack_landed"
 			"CTFPlayerShared::ConditionThink"
 			{
 				"library"	"server"
 				"linux"		"@_ZN15CTFPlayerShared14ConditionThinkEv"
-				"windows"	"\x55\x8B\xEC\x83\xEC\x30\x53\x56\x57\x8B\xD9\xE8"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x34\x53\x56\x57\x8B\xD9\xE8\x2A\x2A\x2A\x2A\x8B\xCB"
 			}
 			// "mult_medigun_uberchargerate"
 			"CWeaponMedigun::FindAndHealTargets"
 			{
 				"library"	"server"
 				"linux"		"@_ZN14CWeaponMedigun18FindAndHealTargetsEv"
-				"windows"	"\x55\x8B\xEC\x83\xEC\x20\x53\x56\x8B\xF1\x8B\x8E"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x24\x53\x56\x8B\xF1\x8B\x8E"
 			}
-			// "Heal Target: ClipSize Data Limit Exceeded: %d (max 500)\n"
+			// "Heal Target: ClipSize Data Limit Exceeded: %d (max 500)\n", function may be undefined
 			"CTFPlayer::TFPlayerThink"
 			{
 				"library"	"server"
 				"linux"		"@_ZN9CTFPlayer13TFPlayerThinkEv"
-				"windows"	"\x53\x8B\xDC\x83\xEC\x08\x83\xE4\xF0\x83\xC4\x04\x55\x8B\x6B\x2A\x89\x6C\x24\x2A\x8B\xEC\x81\xEC\x58\x02\x00\x00"
+				"windows"	"\x53\x8B\xDC\x83\xEC\x08\x83\xE4\xF0\x83\xC4\x04\x55\x8B\x6B\x2A\x89\x6C\x24\x2A\x8B\xEC\x81\xEC\x68\x02\x00\x00\x56\x57\x8B\xF9\x8B\x8F\x2A\x2A\x2A\x2A\x85\xC9\x74\x2A\x8B\x41"
 			}
 			// symbol ?PackTouch@CTFAmmoPack@@QAEXPAVCBaseEntity@@@Z, otherwise search string "player_stealsandvich"
 			"CTFAmmoPack::PackTouch"
 			{
 				"library"	"server"
 				"linux"		"@_ZN11CTFAmmoPack9PackTouchEP11CBaseEntity"
-				"windows"	"\x55\x8B\xEC\x83\xEC\x24\x56\x8B\x75\x2A\x57\x8B\xF9\x8B\x46"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x2C\x53\x56\x8B\x75\x2A\x8B\xD9\x8B\x46"
 			}
 		}
 
