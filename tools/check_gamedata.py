@@ -7,7 +7,9 @@ symbol-less DLL):
 
   Signatures  linux    the mangled symbol must still exist
               windows  the byte pattern must match exactly once, and land on
-                       the function it matched in the baseline DLL
+                       the function the baseline pattern matched in the
+                       baseline DLL (not on the same bytes: the pattern itself
+                       may have been re-anchored)
   Offsets     linux    the vtable slot must demangle to the class/method the
                        entry is named after (exact, no baseline needed)
               windows  the function the baseline gamedata pointed at must be
@@ -19,7 +21,9 @@ symbol-less DLL):
 Windows vftables are found through MSVC RTTI: the type descriptor name is
 inline, and the complete object locator sits at vftable[-1]. Function identity
 is decided on normalized disassembly (immediates and absolute operands
-masked), with a byte-shingle fingerprint only used to shortlist candidates.
+masked), tolerating recompiles: an exact prologue match first, then a
+whole-function shape score. A byte-shingle fingerprint only shortlists
+candidates.
 
 Usage:
   tools/check_gamedata.py --linux server_srv.so --windows server.dll \\
@@ -35,6 +39,7 @@ Needs binutils (nm, readelf, objdump, c++filt) and Python 3.8+.
 from __future__ import annotations
 
 import argparse
+import difflib
 import re
 import struct
 import subprocess
@@ -44,9 +49,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 GAMEDATA = REPO / "gamedata" / "powerupreverts.txt"
 ENV = {"LC_ALL": "C"}
-PROLOGUE = 10       # instructions compared when matching two functions
-FINGERPRINT = 64    # bytes hashed to shortlist candidates
+PROLOGUE = 10       # instructions compared for an exact prologue match
+SEQUENCE = 40       # instructions compared for the tolerant shape match
+FINGERPRINT = 256   # bytes hashed to shortlist candidates (64 was swamped by
+                    # shared alloca prologues and shortlisted the wrong slots)
 SHINGLE = 5
+SHAPE = 0.55        # minimum shape score for "same function"
+MARGIN = 0.05       # how far the winner must lead the runner-up
+SIG_SHAPE = 0.60    # minimum shape score for "same function" behind a pattern
 
 
 # ---------------------------------------------------------------- gamedata ---
@@ -353,8 +363,11 @@ class Dis:
 
     def prologue(self, addr, count=PROLOGUE):
         if addr not in self._cache:
+            # always read enough for the longest request, so a later call with
+            # a bigger count is not served from a shorter cached fetch
+            span = max(400, SEQUENCE * 20)
             out = run(["objdump", "-d", "-M", "intel", "--no-show-raw-insn",
-                       f"--start-address={addr:#x}", f"--stop-address={addr + 400:#x}",
+                       f"--start-address={addr:#x}", f"--stop-address={addr + span:#x}",
                        self.path])
             seq = []
             for line in out.splitlines():
@@ -362,15 +375,31 @@ class Dis:
                 if m:
                     asm = re.sub(r"\s+", " ", IMMEDIATE.sub("X", m.group(2).strip()))
                     seq.append(asm)
-            self._cache[addr] = tuple(seq[:count]) or None
-        return self._cache[addr]
+            self._cache[addr] = tuple(seq) or None
+        seq = self._cache[addr]
+        return tuple(seq[:count]) if seq else None
 
 
 def compatible(a, b):
+    """Exact prologue match after masking immediates."""
     if not a or not b:
         return False
     n = min(len(a), len(b))
     return n >= 4 and a[:n] == b[:n]
+
+
+def alike(a, b):
+    """How alike two instruction streams are, tolerant of codegen changes.
+
+    A rebuilt binary re-allocates registers, swaps x87 for SSE and folds
+    pushes into stack adjustments, so whole instructions stop matching while
+    the function stays the same. The ordered ratio is used rather than a set
+    overlap: unrelated functions in one vftable share plenty of generic
+    instructions, which a set overlap scores far too generously.
+    """
+    if not a or not b:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
 # ------------------------------------------------------------------ checks ---
@@ -390,8 +419,9 @@ class Report:
         print(f"  {text:110} {'ok' if ok else 'FAIL'}")
 
 
-def check_signatures(rep, cfg, elf, new_dll, old_dll, old_dis, new_dis):
+def check_signatures(rep, cfg, old_cfg, elf, new_dll, old_dll, old_dis, new_dis):
     print("signatures")
+    old_sigs = section(old_cfg, "Signatures") if old_cfg else {}
     for name, entry in section(cfg, "Signatures").items():
         sym = entry.get("linux", "").lstrip("@")
         pat = byte_string(entry.get("windows", ""))
@@ -404,12 +434,21 @@ def check_signatures(rep, cfg, elf, new_dll, old_dll, old_dis, new_dis):
             win_ok, win_text = False, (f"{len(hits)} matches" if hits else "no match")
         else:
             win_ok, win_text = True, f"{hits[0]:#010x} unique"
+            # the pattern itself may have been re-anchored, so compare against
+            # what the baseline pattern pointed at in the baseline image
+            old_pat = byte_string(old_sigs.get(name, {}).get("windows", ""))
+            old_hits = scan(old_dll, old_pat) if old_dll is not None and old_pat else []
             if old_dll is not None:
-                old_hits = scan(old_dll, pat)
                 if len(old_hits) != 1:
-                    win_text += ", baseline pattern unusable"
-                elif not compatible(old_dis.prologue(old_hits[0]), new_dis.prologue(hits[0])):
-                    win_ok, win_text = False, win_text + ", different code"
+                    win_text += ", no baseline function"
+                else:
+                    score = alike(old_dis.prologue(old_hits[0], SEQUENCE),
+                                  new_dis.prologue(hits[0], SEQUENCE))
+                    if score < SIG_SHAPE:
+                        win_ok = False
+                        win_text += f", different code ({score:.2f})"
+                    elif score < 1.0:
+                        win_text += f", shape {score:.2f}"
 
         rep.row(name, lin_text, win_text, lin is not None and win_ok)
 
@@ -460,23 +499,34 @@ def check_windows_slot(new_dll, old_dll, old_dis, new_dis, cls, index, old_index
     if int(old_index) >= len(old_slots) or int(index) >= len(new_slots):
         return False, f"{index} (out of range)"
 
+    claimed = int(index)
     old_fn = old_slots[int(old_index)]
+    old_seq = old_dis.prologue(old_fn, SEQUENCE)
+
+    # a rebuild shuffles registers and float codegen wholesale, so the code is
+    # the only reliable identity; the fingerprint just narrows the field
     old_fp = fingerprint(old_dll, old_fn)
     ranked = sorted(((similarity(old_fp, fingerprint(new_dll, fn)), i)
                      for i, fn in enumerate(new_slots)), reverse=True)
-    # a lookalike elsewhere in the table is only disambiguated by the code
-    shortlist = [i for score, i in ranked if score >= 0.6][:6] or [ranked[0][1]]
-    old_prologue = old_dis.prologue(old_fn)
-    matches = [i for i in shortlist
-               if compatible(old_prologue, new_dis.prologue(new_slots[i]))]
+    shortlist = [i for score, i in ranked if score >= 0.15][:6]
+    if claimed not in shortlist:
+        shortlist.append(claimed)
 
-    claimed = int(index)
-    if claimed in matches:
+    if compatible(old_seq, new_dis.prologue(new_slots[claimed])):
         return True, f"{claimed} (derived {claimed})"
-    if not matches:
+
+    scored = sorted(((alike(old_seq, new_dis.prologue(new_slots[i], SEQUENCE)), i)
+                     for i in shortlist), reverse=True)
+    top = scored[0]
+    runner = scored[1][0] if len(scored) > 1 else 0.0
+    if top[0] < SHAPE:
         return False, f"{claimed} (function not found in vftable)"
-    derived = min(matches, key=lambda i: abs(i - claimed))
-    return False, f"{claimed} (derived {derived})"
+    if top[1] == claimed and top[0] - runner >= MARGIN:
+        return True, f"{claimed} (derived {claimed}, shape {top[0]:.2f})"
+    if top[1] == claimed:
+        return False, (f"{claimed} (ambiguous, shape {top[0]:.2f} vs "
+                       f"{runner:.2f} at {scored[1][1]})")
+    return False, f"{claimed} (derived {top[1]}, shape {top[0]:.2f})"
 
 
 def check_mempatch(rep, cfg, elf, new_dll):
@@ -501,11 +551,16 @@ def check_mempatch(rep, cfg, elf, new_dll):
                 continue
             image = elf if platform == "linux" else new_dll
             actual = image.read(base + int(spec["offset"]), len(verify))
-            ok = actual == bytes(verify) and len(patch) == len(verify)
+            matched = actual == bytes(verify)
+            if matched and len(patch) != len(verify):
+                detail = (f"{name} ({platform}): offset {spec['offset']} verify ok "
+                          f"but patch is {len(patch)} bytes, not {len(verify)}")
+                rep.line(detail, False)
+                continue
             got = actual.hex(" ") if actual else "nothing"
             rep.line(f"{name} ({platform}): offset {spec['offset']}, "
                      f"expected {bytes(verify).hex(' ')}"
-                     + ("" if ok else f", got {got}"), ok)
+                     + ("" if matched else f", got {got}"), matched)
 
 
 # -------------------------------------------------------------------- main ---
@@ -574,7 +629,7 @@ def main():
     print()
 
     rep = Report()
-    check_signatures(rep, cfg, elf, new_dll, old_dll, old_dis, new_dis)
+    check_signatures(rep, cfg, old_cfg, elf, new_dll, old_dll, old_dis, new_dis)
     check_offsets(rep, cfg, old_cfg, elf, new_dll, old_dll, old_dis, new_dis)
     check_mempatch(rep, cfg, elf, new_dll)
 
