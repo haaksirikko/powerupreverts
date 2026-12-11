@@ -85,6 +85,7 @@ ConVar sm_powerupreverts_dominant;
 ConVar sm_powerupreverts_imbalance_swap;
 ConVar sm_powerupreverts_powerup_glow;
 
+ConVar tf_grapplinghook_enable;
 ConVar tf_max_health_boost;
 ConVar tf_powerup_mode;
 ConVar tf_powerup_mode_imbalance_consecutive_min_players;
@@ -168,11 +169,13 @@ public void OnPluginStart() {
 	sm_powerupreverts_imbalance_swap.AddChangeHook(ToggleImbalanceSwap);
 	sm_powerupreverts_powerup_glow.AddChangeHook(TogglePowerupGlow);
 
+	tf_grapplinghook_enable = FindConVar("tf_grapplinghook_enable");
 	tf_max_health_boost = FindConVar("tf_max_health_boost");
 	tf_powerup_mode = FindConVar("tf_powerup_mode");
 	tf_powerup_mode_imbalance_consecutive_min_players = FindConVar("tf_powerup_mode_imbalance_consecutive_min_players");
 	tf_powerup_mode_dominant_multiplier = FindConVar("tf_powerup_mode_dominant_multiplier");
 
+	tf_grapplinghook_enable.AddChangeHook(ToggleGrapplingHook);
 	tf_powerup_mode.AddChangeHook(TogglePowerupReverts);
 
 	AutoExecConfig(true, "powerupreverts");
@@ -257,6 +260,13 @@ public void OnPluginEnd() {
 
 public void OnConfigsExecuted() {
 	EnablePowerupReverts();
+	ToggleGrapplingHook(tf_grapplinghook_enable, "", "");
+}
+
+public void ToggleGrapplingHook(ConVar convar, const char[] oldValue, const char[] newValue) {
+	if (sm_powerupreverts_enable.BoolValue) {
+		ApplyHeavyGrappleJumpBoost(convar.BoolValue);
+	}
 }
 
 public void TogglePowerupReverts(ConVar convar, const char[] oldValue, const char[] newValue) {
@@ -781,7 +791,6 @@ void EnablePowerupReverts() {
 	g_bPowerupRevertsEnabled = sm_powerupreverts_enable.BoolValue;
 	if (IsRevertedPowerupMode()) {
 		ZeroPowerupModeProp(true);
-		ApplyHeavyGrappleJumpBoost(true);
 
 		ToggleDominant(sm_powerupreverts_dominant, "", "");
 		ToggleImbalanceSwap(sm_powerupreverts_imbalance_swap, "", "");
@@ -840,9 +849,11 @@ void EnablePowerupReverts() {
 }
 
 void DisablePowerupReverts() {
+	if (!g_bPowerupRevertsEnabled)
+		return;
+
 	g_bPowerupRevertsEnabled = false;
 	ResetPowerupModeProp(true);
-	ApplyHeavyGrappleJumpBoost(false);
 	for (int client = 1; client <= MaxClients; client++) {
 		ClearFreeRide(client);
 	}
